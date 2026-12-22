@@ -27,3 +27,6 @@ logs/
 *.swp
 *.swo
 uploads/
+
+# keep the example env file
+!.env.example

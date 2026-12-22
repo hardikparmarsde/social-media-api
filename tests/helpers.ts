@@ -16,10 +16,14 @@ export function testApp() {
       if (credential === "bad-token-xyz") throw new Error("invalid");
       return JSON.parse(credential) as GoogleProfile;
     },
-    storeImage: async (file, folder) => {
-      const url = `https://img.test/${folder}/${stored.length}-${file.originalname}`;
-      stored.push(url);
-      return url;
+    storeImage: {
+      save: async (file, folder) => {
+        const url = `https://img.test/${folder}/${stored.length}-${file.originalname}`;
+        stored.push(url);
+        return url;
+      },
+      direct: (folder) => ({ url: "https://upload.test", fields: { folder, signature: "sig" }, maxBytes: 10 }),
+      owns: (url, folder) => url.startsWith(`https://img.test/${folder}/`),
     },
   });
   return { app, stored };

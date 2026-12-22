@@ -9,7 +9,7 @@ The backend for [LinkSphere](https://github.com/hardikparmarsde/social-media-app
 | Area | Endpoints |
 | --- | --- |
 | Sign-in | `POST /auth/signup` · `POST /auth/login` · `POST /auth/google` · `POST /auth/logout` · `GET /auth/me` |
-| Profiles | `GET /users/:username` · `PATCH /users/me` · `POST /users/me/avatar` · `GET /users/check-username` · `GET /users/username-ideas` · `GET /users/suggestions` |
+| Profiles | `GET /users/:username` · `PATCH /users/me` · `POST /users/me/avatar` · `POST /images/sign` · `GET /users/check-username` · `GET /users/username-ideas` · `GET /users/suggestions` |
 | Following | `POST` and `DELETE /users/:username/follow` · `GET /users/:username/followers` · `GET /users/:username/following` |
 | Posts | `GET /posts?feed=all\|following&tag=&cursor=` · `POST /posts` · `GET`, `PATCH`, `DELETE /posts/:id` · `PUT` and `DELETE /posts/:id/like` |
 | Comments | `GET` and `POST /posts/:id/comments` (with `parentId` for replies) · `DELETE /comments/:id` |
@@ -24,6 +24,7 @@ The backend for [LinkSphere](https://github.com/hardikparmarsde/social-media-app
 - **Every input is checked with Zod.** Errors come back as `{ error: { message, details: { fields } } }`, so the frontend can show a message next to each field.
 - **The feed pages with a cursor** (time and id), not skip/limit, so no post is repeated or skipped when new ones arrive.
 - **Likes and follows are idempotent.** Unique indexes stop a like or follow being counted twice, and undoing one also takes back its notification.
+- **Photos go straight from the browser to Cloudinary** with a signed upload, so they never pass through the API and can be up to 10 MB. The API signs the upload (signed-in people only, our folder only, images only) and later accepts only links that point into that folder.
 - **Rate limits** cover the whole API, with stricter ones on sign-in routes. Helmet sets the security headers.
 
 ## Run it locally
@@ -45,11 +46,15 @@ npm test
 
 The tests run against an in-memory MongoDB. They cover sign-up, login and Google sign-in, ownership checks, cursor paging, likes, threaded comments, following, notifications and search.
 
-## Deploy (Render)
+## Deploy (Vercel)
 
-- **Build command:** `npm ci && npm run build`
-- **Start command:** `npm start`
-- **Environment:** `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `GOOGLE_CLIENT_ID`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `NODE_ENV=production`
+The whole API runs as one Vercel function (`api/index.js` → `src/serverless.ts`). It connects to MongoDB on the first request and reuses the connection while the function stays warm.
+
+1. Import this repo as a new Vercel project. The settings come from `vercel.json`.
+2. Add the environment variables: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `GOOGLE_CLIENT_ID`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `NODE_ENV=production`.
+3. In MongoDB Atlas, under *Network Access*, allow `0.0.0.0/0`: Vercel's addresses change.
+
+It still runs as a normal server anywhere else: `npm ci && npm run build`, then `npm start`.
 
 ## Licence
 

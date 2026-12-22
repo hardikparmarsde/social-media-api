@@ -24,6 +24,23 @@ describe("posts", () => {
     await request(app).post("/posts").send({ text: "hi" }).expect(401);
   });
 
+  it("signs direct photo uploads and only accepts links to our own uploads", async () => {
+    const { app } = testApp();
+    await request(app).post("/images/sign").send({ folder: "posts" }).expect(401);
+    const ann = await signedIn(app, { email: "ann@example.com", username: "ann" });
+    const signed = await ann.post("/images/sign").send({ folder: "avatars" }).expect(200);
+    expect(signed.body.direct).toMatchObject({ url: "https://upload.test", fields: { folder: "avatars" } });
+
+    const ok = await ann.post("/posts").send({ text: "Big photo", imageUrl: "https://img.test/posts/big.jpg" }).expect(201);
+    expect(ok.body.post.imageUrl).toBe("https://img.test/posts/big.jpg");
+    await ann.post("/posts").send({ text: "x", imageUrl: "https://evil.example/posts/a.jpg" }).expect(400);
+    await ann.post("/posts").send({ imageUrl: "https://img.test/avatars/a.jpg" }).expect(400);
+
+    const me = await ann.post("/users/me/avatar").send({ imageUrl: "https://img.test/avatars/me.jpg" }).expect(200);
+    expect(me.body.user.avatarUrl).toBe("https://img.test/avatars/me.jpg");
+    await ann.post("/users/me/avatar").send({ imageUrl: "https://evil.example/me.jpg" }).expect(400);
+  });
+
   it("only the author can edit or delete a post", async () => {
     const { app } = testApp();
     const ann = await signedIn(app, { email: "ann@example.com", username: "ann" });

@@ -18,7 +18,9 @@ const feedQuery = z.object({
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
-const postBody = z.object({ text: z.string().trim().max(2000, "Keep posts under 2000 characters").default("") });
+const postText = z.string().trim().max(2000, "Keep posts under 2000 characters").default("");
+const postBody = z.object({ text: postText });
+const newPostBody = z.object({ text: postText, imageUrl: z.string().url().max(500).optional() });
 
 async function ownPost(id: string, viewer: string) {
   if (!Types.ObjectId.isValid(id)) throw notFound("Post");
@@ -52,9 +54,11 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
   });
 
   r.post("/", requireUser, imageUpload.single("image"), async (req, res) => {
-    const { text } = parse(postBody, req.body);
-    if (!text && !req.file) throw new HttpError(400, "Write something or add a photo");
-    const imageUrl = req.file ? await opts.storeImage(req.file, "posts") : null;
+    // The photo comes as a file (local development) or as the link of a direct upload to the image host.
+    const { text, imageUrl: uploaded } = parse(newPostBody, req.body);
+    if (uploaded && !opts.storeImage.owns(uploaded, "posts")) throw new HttpError(400, "That photo wasn't uploaded here");
+    if (!text && !req.file && !uploaded) throw new HttpError(400, "Write something or add a photo");
+    const imageUrl = req.file ? await opts.storeImage.save(req.file, "posts") : (uploaded ?? null);
     const post = await PostModel.create({ author: userId(req), text, imageUrl, tags: extractTags(text) });
     await UserModel.updateOne({ _id: userId(req) }, { $inc: { postCount: 1 } });
     res.status(201).json({ post: await one(post.id, userId(req)) });

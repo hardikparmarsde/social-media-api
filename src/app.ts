@@ -8,7 +8,7 @@ import mongoose from "mongoose";
 import { clientOrigins, type Env } from "./env.js";
 import type { GoogleVerifier } from "./lib/google.js";
 import { UPLOAD_DIR, type ImageStore } from "./lib/uploads.js";
-import { readUser } from "./middleware/auth.js";
+import { readUser, requireUser } from "./middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
 import { authRoutes } from "./routes/auth.js";
 import { userRoutes } from "./routes/users.js";
@@ -53,6 +53,11 @@ export function createApp({ env, verifyGoogle, storeImage }: AppDeps) {
 
   app.use(limit(1, 300));
   app.use("/auth", limit(15, 30), authRoutes({ secret: env.JWT_SECRET, production, verifyGoogle }));
+  // Signed details for uploading a photo straight from the browser to the image host.
+  app.post("/images/sign", requireUser, (req, res) => {
+    const folder = req.body?.folder === "avatars" ? "avatars" : "posts";
+    res.json({ direct: storeImage.direct(folder) });
+  });
   app.use("/users", userRoutes({ storeImage }));
   app.use("/posts", postRoutes({ storeImage }));
   app.use("/comments", commentRoutes());

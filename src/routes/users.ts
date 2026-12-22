@@ -57,8 +57,11 @@ export function userRoutes(opts: { storeImage: ImageStore }) {
   });
 
   r.post("/me/avatar", requireUser, imageUpload.single("image"), async (req, res) => {
-    if (!req.file) throw new HttpError(400, "Choose an image");
-    const avatarUrl = await opts.storeImage(req.file, "avatars");
+    const uploaded: unknown = req.body?.imageUrl;
+    let avatarUrl: string;
+    if (req.file) avatarUrl = await opts.storeImage.save(req.file, "avatars");
+    else if (typeof uploaded === "string" && uploaded.length <= 500 && opts.storeImage.owns(uploaded, "avatars")) avatarUrl = uploaded;
+    else throw new HttpError(400, "Choose an image");
     const user = await UserModel.findByIdAndUpdate(userId(req), { avatarUrl }, { new: true });
     if (!user) throw notFound("User");
     res.json({ user: me(user) });

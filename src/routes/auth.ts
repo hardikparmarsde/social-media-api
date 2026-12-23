@@ -49,7 +49,9 @@ export function authRoutes(opts: { secret: string; production: boolean; verifyGo
     let g;
     try {
       g = await opts.verifyGoogle(credential);
-    } catch {
+    } catch (err) {
+      // Log Google's reason (e.g. a client ID mismatch), never the token itself.
+      console.warn("Google sign-in rejected:", err instanceof Error ? err.message : String(err));
       throw new HttpError(401, "Google sign-in failed. Please try again.");
     }
     let user = await UserModel.findOne({ googleId: g.googleId });

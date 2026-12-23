@@ -86,3 +86,12 @@ describe("Google sign-in", () => {
     expect(res.body.error.message).toMatch(/Google/);
   });
 });
+
+describe("settings", () => {
+  it("refuses a whole CLOUDINARY_URL pasted as the cloud name, so the secret is never sent to browsers", async () => {
+    const { loadEnv } = await import("../src/env.js");
+    const base = { NODE_ENV: "test", JWT_SECRET: "x".repeat(40) };
+    expect(() => loadEnv({ ...base, CLOUDINARY_CLOUD_NAME: "CLOUDINARY_URL=cloudinary://1:secret@demo" })).toThrow(/cloud name/);
+    expect(loadEnv({ ...base, CLOUDINARY_CLOUD_NAME: "demo-cloud" }).CLOUDINARY_CLOUD_NAME).toBe("demo-cloud");
+  });
+});

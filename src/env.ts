@@ -8,7 +8,12 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   CLIENT_ORIGIN: z.string().default("http://localhost:5173"),
   GOOGLE_CLIENT_ID: z.string().optional(),
-  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  // Just the name (the part after "@" in CLOUDINARY_URL). It is sent to browsers, so a pasted
+  // cloudinary://key:secret@name line must be refused, not passed along.
+  CLOUDINARY_CLOUD_NAME: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]+$/, "use only the cloud name (the part after @ in CLOUDINARY_URL), not the whole URL")
+    .optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
 });

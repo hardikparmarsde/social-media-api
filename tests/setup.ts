@@ -5,7 +5,8 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 let mongo: MongoMemoryServer;
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  // On a busy computer the database can need longer than the default 10 seconds to start.
+  mongo = await MongoMemoryServer.create({ instance: { launchTimeout: 60_000 } });
   await mongoose.connect(mongo.getUri("linksphere-test"));
   await mongoose.syncIndexes();
 });

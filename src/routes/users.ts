@@ -7,6 +7,7 @@ import { HttpError, notFound, parse, param } from "../lib/errors.js";
 import { cursorFilter, page } from "../lib/cursor.js";
 import { isFollowing, me, posts, profile, publicUser } from "../lib/serialize.js";
 import { notify, unnotify } from "../lib/notify.js";
+import { searchWords } from "../lib/words.js";
 import { usernameIdeas, usernameSchema } from "../lib/username.js";
 import { imageUpload, type ImageStore } from "../lib/uploads.js";
 import { requireUser, userId } from "../middleware/auth.js";
@@ -51,8 +52,11 @@ export function userRoutes(opts: { storeImage: ImageStore }) {
     if (body.username && (await UserModel.exists({ username: body.username, _id: { $ne: userId(req) } }))) {
       throw new HttpError(409, "That username is taken", { fields: { username: "That username is taken" } });
     }
-    const user = await UserModel.findByIdAndUpdate(userId(req), body, { new: true, runValidators: true });
+    const user = await UserModel.findById(userId(req));
     if (!user) throw notFound("User");
+    user.set(body);
+    user.words = searchWords(user.name, user.username ?? "");
+    await user.save();
     res.json({ user: me(user) });
   });
 
@@ -62,7 +66,7 @@ export function userRoutes(opts: { storeImage: ImageStore }) {
     if (req.file) avatarUrl = await opts.storeImage.save(req.file, "avatars");
     else if (typeof uploaded === "string" && uploaded.length <= 500 && opts.storeImage.owns(uploaded, "avatars")) avatarUrl = uploaded;
     else throw new HttpError(400, "Choose an image");
-    const user = await UserModel.findByIdAndUpdate(userId(req), { avatarUrl }, { new: true });
+    const user = await UserModel.findByIdAndUpdate(userId(req), { avatarUrl }, { returnDocument: "after" });
     if (!user) throw notFound("User");
     res.json({ user: me(user) });
   });

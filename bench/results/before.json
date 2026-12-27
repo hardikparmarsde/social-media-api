@@ -1,0 +1,212 @@
+{
+  "label": "before",
+  "at": "2026-12-25T15:57:01.112Z",
+  "machine": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz, 8 GB, Node v26.15.0",
+  "power": "battery",
+  "clients": 10,
+  "data": {
+    "users": 5000,
+    "posts": 100000,
+    "follows": 150000,
+    "likes": 250000,
+    "comments": 120000,
+    "notifications": 100000
+  },
+  "results": {
+    "feed, first page": {
+      "p50": 53,
+      "p95": 64.2,
+      "p99": 69.2,
+      "rps": 187.2,
+      "docsExamined": 25,
+      "keysExamined": 37,
+      "bytes": 5239,
+      "requests": 835,
+      "errors": 0,
+      "p95Range": [
+        56.1,
+        99.2
+      ]
+    },
+    "feed, 150 days deep": {
+      "p50": 49.1,
+      "p95": 55.7,
+      "p99": 58.1,
+      "rps": 208,
+      "docsExamined": 22,
+      "keysExamined": 34,
+      "bytes": 5024,
+      "requests": 942,
+      "errors": 0,
+      "p95Range": [
+        54.5,
+        57.3
+      ]
+    },
+    "following feed, follows 50": {
+      "p50": 56.3,
+      "p95": 64.1,
+      "p99": 66.3,
+      "rps": 176.9,
+      "docsExamined": 69,
+      "keysExamined": 130,
+      "bytes": 5067,
+      "requests": 817,
+      "errors": 0,
+      "p95Range": [
+        63.2,
+        67.6
+      ]
+    },
+    "following feed, follows 1,500": {
+      "p50": 161.3,
+      "p95": 169.6,
+      "p99": 176.7,
+      "rps": 62.2,
+      "docsExamined": 1544,
+      "keysExamined": 1556,
+      "bytes": 5285,
+      "requests": 290,
+      "errors": 0,
+      "p95Range": [
+        165.8,
+        225.2
+      ]
+    },
+    "following feed, 1,500, deep": {
+      "p50": 164.9,
+      "p95": 184.1,
+      "p99": 186.5,
+      "rps": 60.7,
+      "docsExamined": 1537,
+      "keysExamined": 1548,
+      "bytes": 4936,
+      "requests": 287,
+      "errors": 0,
+      "p95Range": [
+        178,
+        210.1
+      ]
+    },
+    "tag feed": {
+      "p50": 50.7,
+      "p95": 58.5,
+      "p99": 64.4,
+      "rps": 197,
+      "docsExamined": 123,
+      "keysExamined": 136,
+      "bytes": 5355,
+      "requests": 884,
+      "errors": 0,
+      "p95Range": [
+        57.8,
+        67
+      ]
+    },
+    "search, common word": {
+      "p50": 94.9,
+      "p95": 112.6,
+      "p99": 125.9,
+      "rps": 103.1,
+      "docsExamined": 5154,
+      "keysExamined": 177,
+      "bytes": 10498,
+      "requests": 482,
+      "errors": 0,
+      "p95Range": [
+        110.3,
+        116.8
+      ]
+    },
+    "search, rare word": {
+      "p50": 1857.6,
+      "p95": 1987.2,
+      "p99": 1987.2,
+      "rps": 5,
+      "docsExamined": 105004,
+      "keysExamined": 100012,
+      "bytes": 2411,
+      "requests": 30,
+      "errors": 0,
+      "p95Range": [
+        1971.2,
+        2001.4
+      ]
+    },
+    "trending tags": {
+      "p50": 156.6,
+      "p95": 171.3,
+      "p99": 173.3,
+      "rps": 62.6,
+      "docsExamined": 7777,
+      "keysExamined": 7777,
+      "bytes": 241,
+      "requests": 309,
+      "errors": 0,
+      "p95Range": [
+        169.5,
+        174.2
+      ]
+    },
+    "who to follow": {
+      "p50": 101.3,
+      "p95": 112.6,
+      "p99": 129.8,
+      "rps": 97.5,
+      "docsExamined": 4999,
+      "keysExamined": 5050,
+      "bytes": 1213,
+      "requests": 459,
+      "errors": 0,
+      "p95Range": [
+        112.4,
+        116.5
+      ]
+    },
+    "notifications, 50k": {
+      "p50": 837.5,
+      "p95": 1306.4,
+      "p99": 1311.4,
+      "rps": 11,
+      "docsExamined": 50051,
+      "keysExamined": 50093,
+      "bytes": 7773,
+      "requests": 71,
+      "errors": 0,
+      "p95Range": [
+        1300.8,
+        1437.7
+      ]
+    },
+    "unread count, 40k unread": {
+      "p50": 90.3,
+      "p95": 105.2,
+      "p99": 112.6,
+      "rps": 109.2,
+      "docsExamined": 0,
+      "keysExamined": 40027,
+      "bytes": 15,
+      "requests": 511,
+      "errors": 0,
+      "p95Range": [
+        104.6,
+        107.3
+      ]
+    },
+    "comments on a 2,000-comment post": {
+      "p50": 346.3,
+      "p95": 399.1,
+      "p99": 466.5,
+      "rps": 28,
+      "docsExamined": 2799,
+      "keysExamined": 3233,
+      "bytes": 136158,
+      "requests": 144,
+      "errors": 0,
+      "p95Range": [
+        394.9,
+        463.3
+      ]
+    }
+  }
+}

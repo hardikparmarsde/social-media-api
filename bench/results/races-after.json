@@ -1,0 +1,80 @@
+{
+  "label": "after",
+  "at": "2026-12-25T15:51:36.534Z",
+  "results": {
+    "5 signups, same email": {
+      "trials": 20,
+      "wrongData": 0,
+      "trialsWith5xx": 0,
+      "statuses": {
+        "201": 20,
+        "409": 80
+      }
+    },
+    "5 people claim one username": {
+      "trials": 20,
+      "wrongData": 0,
+      "trialsWith5xx": 0,
+      "statuses": {
+        "200": 20,
+        "409": 80
+      }
+    },
+    "one person likes 10 times at once": {
+      "trials": 20,
+      "wrongData": 0,
+      "trialsWith5xx": 0,
+      "statuses": {
+        "200": 200
+      }
+    },
+    "10 mixed likes and unlikes by one person": {
+      "trials": 20,
+      "wrongData": 0,
+      "trialsWith5xx": 0,
+      "statuses": {
+        "200": 200
+      }
+    },
+    "one person follows 10 times at once": {
+      "trials": 20,
+      "wrongData": 0,
+      "trialsWith5xx": 0,
+      "statuses": {
+        "200": 200
+      }
+    },
+    "a comment is deleted 5 times at once": {
+      "trials": 20,
+      "wrongData": 0,
+      "trialsWith5xx": 0,
+      "statuses": {
+        "200": 100
+      }
+    },
+    "a post is deleted 5 times at once": {
+      "trials": 20,
+      "wrongData": 0,
+      "trialsWith5xx": 0,
+      "statuses": {
+        "204": 100
+      }
+    },
+    "delete a 200-comment thread, ms": {
+      "median": 29,
+      "min": 24,
+      "max": 32
+    },
+    "601 comments: reachable by a reader": {
+      "reachable": 601,
+      "newCommentReachable": true
+    },
+    "odd input, status": {
+      "body over 100 KB": 413,
+      "broken JSON": 400,
+      "broken URL encoding": 400,
+      "bad cursor": 400,
+      "health check with the database down": 503
+    }
+  }
+}

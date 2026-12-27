@@ -4,6 +4,7 @@ import { UserModel } from "../models/user.js";
 import { PostModel } from "../models/post.js";
 import { CommentModel, FollowModel, LikeModel, NotificationModel } from "../models/social.js";
 import { extractTags } from "../lib/tags.js";
+import { searchWords } from "../lib/words.js";
 
 const PEOPLE = [
   { name: "Demo User", username: "demo", email: "demo@linksphere.dev", bio: "Trying out LinkSphere. Say hi!" },
@@ -33,13 +34,13 @@ export async function seed(connection: Connection = mongoose.connection) {
     return;
   }
   const passwordHash = await bcrypt.hash("demo-password", 12);
-  const users = await UserModel.insertMany(PEOPLE.map((p) => ({ ...p, passwordHash })));
+  const users = await UserModel.insertMany(PEOPLE.map((p) => ({ ...p, passwordHash, words: searchWords(p.name, p.username) })));
   const by = Object.fromEntries(users.map((u) => [u.username!, u]));
   const start = Date.now() - POSTS.length * 3 * 60 * 60 * 1000;
   const posts = await PostModel.insertMany(
     POSTS.map(([who, text, imageUrl], i) => {
       const at = new Date(start + i * 3 * 60 * 60 * 1000);
-      return { author: by[who]!._id, text, imageUrl, tags: extractTags(text), createdAt: at };
+      return { author: by[who]!._id, text, imageUrl, tags: extractTags(text), words: searchWords(text), createdAt: at };
     }),
   );
   const follows: Array<[string, string]> = [["demo", "aisha"], ["demo", "marco"], ["aisha", "priya"], ["marco", "aisha"], ["priya", "leo"], ["leo", "demo"], ["aisha", "demo"]];

@@ -23,6 +23,14 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     ready = undefined;
     throw err;
   });
-  const app = await ready;
+  let app: App;
+  try {
+    app = await ready;
+  } catch (err) {
+    console.error(JSON.stringify({ level: 50, msg: "could not start", reason: err instanceof Error ? err.message : String(err) }));
+    res.writeHead(503, { "Content-Type": "application/json", "Retry-After": "5" });
+    res.end(JSON.stringify({ error: { message: "The server can't reach its database. Please try again in a moment." } }));
+    return;
+  }
   app(req as never, res as never);
 }

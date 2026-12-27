@@ -1,5 +1,5 @@
 import request from "supertest";
-import { createApp } from "../src/app.js";
+import { createApp, type AppDeps } from "../src/app.js";
 import { loadEnv } from "../src/env.js";
 import type { GoogleProfile } from "../src/lib/google.js";
 
@@ -7,10 +7,11 @@ import type { GoogleProfile } from "../src/lib/google.js";
 export const fakeGoogleToken = (p: Partial<GoogleProfile> = {}) =>
   JSON.stringify({ googleId: "g-1", email: "g@example.com", emailVerified: true, name: "Gia Google", picture: "https://example.com/g.png", ...p });
 
-export function testApp() {
+export function testApp(extra: Partial<AppDeps> = {}) {
   const env = loadEnv({ NODE_ENV: "test", JWT_SECRET: "test-secret-test-secret-test-secret-1234", CLIENT_ORIGIN: "http://localhost:5173" });
   const stored: string[] = [];
   const app = createApp({
+    ...extra,
     env,
     verifyGoogle: async (credential) => {
       if (credential === "bad-token-xyz") throw new Error("invalid");

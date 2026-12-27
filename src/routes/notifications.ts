@@ -38,7 +38,8 @@ export function notificationRoutes() {
   });
 
   r.get("/unread-count", async (req, res) => {
-    res.json({ count: await NotificationModel.countDocuments({ recipient: userId(req), read: false }) });
+    // The badge shows "99+", so there is no need to count further than 100.
+    res.json({ count: await NotificationModel.countDocuments({ recipient: userId(req), read: false }).limit(100) });
   });
 
   r.post("/read", async (req, res) => {

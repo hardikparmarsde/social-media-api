@@ -7,6 +7,7 @@ import { CommentModel, FollowModel, LikeModel, NotificationModel } from "../mode
 import { forbidden, HttpError, notFound, parse, param } from "../lib/errors.js";
 import { cursorFilter, page } from "../lib/cursor.js";
 import { extractTags } from "../lib/tags.js";
+import { searchWords } from "../lib/words.js";
 import { posts, publicUser } from "../lib/serialize.js";
 import { notify, unnotify } from "../lib/notify.js";
 import { imageUpload, type ImageStore } from "../lib/uploads.js";
@@ -59,7 +60,7 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
     if (uploaded && !opts.storeImage.owns(uploaded, "posts")) throw new HttpError(400, "That photo wasn't uploaded here");
     if (!text && !req.file && !uploaded) throw new HttpError(400, "Write something or add a photo");
     const imageUrl = req.file ? await opts.storeImage.save(req.file, "posts") : (uploaded ?? null);
-    const post = await PostModel.create({ author: userId(req), text, imageUrl, tags: extractTags(text) });
+    const post = await PostModel.create({ author: userId(req), text, imageUrl, tags: extractTags(text), words: searchWords(text) });
     await UserModel.updateOne({ _id: userId(req) }, { $inc: { postCount: 1 } });
     res.status(201).json({ post: await one(post.id, userId(req)) });
   });
@@ -75,6 +76,7 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
     if (!text && !post.imageUrl) throw new HttpError(400, "A post needs text or a photo");
     post.text = text;
     post.tags = extractTags(text);
+    post.words = searchWords(text);
     post.editedAt = new Date();
     await post.save();
     res.json({ post: await one(post.id, userId(req)) });
@@ -82,13 +84,14 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
 
   r.delete("/:id", requireUser, async (req, res) => {
     const post = await ownPost(param(req, "id"), userId(req));
+    // Two deletes at once both get here, but only one removes the row, and only that one changes the count.
+    const { deletedCount } = await PostModel.deleteOne({ _id: post._id });
+    if (deletedCount) await UserModel.updateOne({ _id: post.author }, { $inc: { postCount: -1 } });
     await Promise.all([
       LikeModel.deleteMany({ post: post._id }),
       CommentModel.deleteMany({ post: post._id }),
       NotificationModel.deleteMany({ post: post._id }),
-      UserModel.updateOne({ _id: post.author }, { $inc: { postCount: -1 } }),
     ]);
-    await post.deleteOne();
     res.status(204).end();
   });
 
@@ -122,9 +125,16 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
 
   r.get("/:id/comments", async (req, res) => {
     if (!Types.ObjectId.isValid(param(req, "id"))) throw notFound("Post");
-    const rows = await CommentModel.find({ post: param(req, "id") }).sort({ createdAt: 1 }).limit(500).populate("author").lean();
+    const limit = parse(z.coerce.number().int().min(1).max(500).default(500), req.query.limit);
+    const rows = await CommentModel.find({ post: param(req, "id"), ...cursorFilter(req.query.cursor as string | undefined, "oldest") })
+      .sort({ createdAt: 1, _id: 1 })
+      .limit(limit + 1)
+      .populate("author")
+      .lean();
+    const { items, nextCursor } = page(rows, limit);
     res.json({
-      items: rows.map((c) => ({
+      nextCursor,
+      items: items.map((c) => ({
         id: c._id.toString(),
         parentId: c.parent?.toString() ?? null,
         author: c.author && "name" in c.author ? publicUser(c.author as never) : null,
@@ -175,15 +185,20 @@ export function commentRoutes() {
     const post = await PostModel.findById(comment.post);
     const viewer = userId(req);
     if (comment.author.toString() !== viewer && post?.author.toString() !== viewer) throw forbidden();
-    const doomed = [comment._id];
-    for (let i = 0; i < doomed.length; i++) {
-      const replies = await CommentModel.find({ parent: doomed[i] }, { _id: 1 }).lean();
-      doomed.push(...replies.map((c) => c._id));
+    // Read who-answers-whom for this post once, then walk the replies in memory: one query, however long the thread.
+    const replies = new Map<string, Types.ObjectId[]>();
+    for (const c of await CommentModel.find({ post: comment.post, parent: { $ne: null } }, { parent: 1 }).lean()) {
+      const siblings = replies.get(c.parent!.toString());
+      if (siblings) siblings.push(c._id);
+      else replies.set(c.parent!.toString(), [c._id]);
     }
-    await CommentModel.deleteMany({ _id: { $in: doomed } });
-    await NotificationModel.deleteMany({ comment: { $in: doomed } });
-    if (post) await PostModel.updateOne({ _id: post._id }, { $inc: { commentCount: -doomed.length } });
-    res.json({ deleted: doomed.length });
+    const doomed = [comment._id];
+    for (let i = 0; i < doomed.length; i++) doomed.push(...(replies.get(doomed[i]!.toString()) ?? []));
+    // Count what was really removed: a second delete at the same moment removes nothing.
+    const { deletedCount } = await CommentModel.deleteMany({ _id: { $in: doomed } });
+    await NotificationModel.deleteMany({ post: comment.post, comment: { $in: doomed } });
+    if (post && deletedCount) await PostModel.updateOne({ _id: post._id }, { $inc: { commentCount: -deletedCount } });
+    res.json({ deleted: deletedCount });
   });
   return r;
 }

@@ -1,4 +1,4 @@
-import { Schema, model, type InferSchemaType, type HydratedDocument } from "mongoose";
+import { Schema, model, type InferSchemaType } from "mongoose";
 
 const userSchema = new Schema(
   {
@@ -30,7 +30,6 @@ userSchema.index({ words: 1 });
 userSchema.index({ followerCount: -1, postCount: -1, createdAt: -1 });
 
 export type User = InferSchemaType<typeof userSchema>;
-export type UserDoc = HydratedDocument<User>;
 export const UserModel = model("User", userSchema);
 
 /** The public demo login. Everyone knows its password, so nobody may delete it. */

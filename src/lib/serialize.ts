@@ -14,6 +14,7 @@ export interface UserLike {
   followingCount?: number;
   postCount?: number;
   googleId?: string | null;
+  passwordHash?: string | null;
   createdAt?: Date;
 }
 
@@ -35,11 +36,12 @@ export const profile = (u: UserLike, isFollowing: boolean | null) => ({
   isFollowing,
 });
 
-/** The signed-in user's own account, which includes the email. */
+/** The signed-in user's own account, which includes the email. Load the user with "+passwordHash": it is left out by default. */
 export const me = (u: UserLike & { email: string }) => ({
   ...profile(u, null),
   email: u.email,
   hasGoogle: !!u.googleId,
+  hasPassword: !!u.passwordHash,
   needsOnboarding: !u.username,
 });
 

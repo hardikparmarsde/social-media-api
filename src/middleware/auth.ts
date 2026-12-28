@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import { readSession, SESSION_COOKIE } from "../lib/session.js";
 import { HttpError } from "../lib/errors.js";
+import { canWrite, UserModel } from "../models/user.js";
 
 declare module "express-serve-static-core" {
   interface Request {
@@ -17,8 +18,11 @@ export function readUser(secret: string) {
   };
 }
 
-export function requireUser(req: Request, _res: Response, next: NextFunction) {
-  if (!req.userId) return next(new HttpError(401, "Please sign in first"));
+export async function requireUser(req: Request, _res: Response, next: NextFunction) {
+  if (!req.userId) throw new HttpError(401, "Please sign in first");
+  // A session lasts days and can outlive its account, for example on another device. Reading is harmless,
+  // but a deleted account must not be able to post.
+  if (req.method !== "GET" && !(await UserModel.exists({ _id: req.userId, ...canWrite() }))) throw new HttpError(401, "Please sign in again");
   next();
 }
 

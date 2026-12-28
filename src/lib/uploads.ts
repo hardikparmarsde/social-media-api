@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type { Request } from "express";
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import type { Env } from "../env.js";
@@ -32,9 +33,16 @@ export interface ImageStore {
   /** Upload a file that came through the API; returns its public URL. */
   save(file: Express.Multer.File, folder: ImageFolder): Promise<string>;
   /** Signed details for a browser upload that skips the API, or null when uploads must go through the API. */
-  direct(folder: ImageFolder): DirectUpload | null;
-  /** True when a URL the browser sends back points at our own uploads in that folder. */
-  owns(url: string, folder: ImageFolder): boolean;
+  direct(folder: ImageFolder, userId: string): DirectUpload | null;
+  /** True when a URL the browser sends back is a photo this person uploaded to that folder. */
+  owns(url: string, folder: ImageFolder, userId: string): boolean;
+  /** Deletes a photo we store. Addresses elsewhere, like Google profile photos, are left alone. */
+  remove(url: string): Promise<void>;
+}
+
+/** Deletes a photo nothing uses any more. If that fails, the person's own request still succeeds. */
+export async function discard(store: ImageStore, url: string, req: Request) {
+  await store.remove(url).catch((err: unknown) => req.log?.error({ err }, "could not delete a photo"));
 }
 
 export const UPLOAD_DIR = path.resolve("uploads");
@@ -44,6 +52,7 @@ export function imageStore(env: Env): ImageStore {
   if (cloud && key && secret) {
     cloudinary.config({ cloud_name: cloud, api_key: key, api_secret: secret, secure: true });
     const base = `https://res.cloudinary.com/${cloud}/image/upload/`;
+    const stored = new RegExp(`^${base}(?:v\\d+/)?(linksphere/(posts|avatars)/([^/.?#%]+))\\.(?:jpe?g|png|webp|gif)$`);
     return {
       save: (file, folder) =>
         new Promise((resolve, reject) => {
@@ -53,13 +62,24 @@ export function imageStore(env: Env): ImageStore {
             )
             .end(file.buffer);
         }),
-      direct: (folder) => {
-        // Signed, so only signed-in people can upload, only into our folder and only as images.
-        const params = { allowed_formats: "jpg,png,webp,gif", folder: `linksphere/${folder}`, timestamp: String(Math.round(Date.now() / 1000)) };
+      direct: (folder, userId) => {
+        // Signed, so only signed-in people can upload, only into our folder, only as images and only under a
+        // name that starts with their own id.
+        const params = { allowed_formats: "jpg,png,webp,gif", folder: `linksphere/${folder}`, public_id: `${userId}-${randomUUID()}`, timestamp: String(Math.round(Date.now() / 1000)) };
         const signature = cloudinary.utils.api_sign_request(params, secret);
         return { url: `https://api.cloudinary.com/v1_1/${cloud}/image/upload`, fields: { ...params, api_key: key, signature }, maxBytes: MAX_IMAGE_BYTES };
       },
-      owns: (url, folder) => url.startsWith(base) && url.includes(`/linksphere/${folder}/`) && !/[\s"'<>]/.test(url),
+      // Without the id, someone could post another person's photo and then delete it by deleting the post.
+      owns: (url, folder, userId) => {
+        const m = stored.exec(url);
+        return !!m && m[2] === folder && m[3]!.startsWith(`${userId}-`);
+      },
+      remove: async (url) => {
+        const publicId = stored.exec(url)?.[1];
+        if (!publicId) return;
+        const { result } = (await cloudinary.uploader.destroy(publicId, { invalidate: true })) as { result: string };
+        if (result !== "ok" && result !== "not found") throw new Error(`Cloudinary could not delete a photo: ${result}`);
+      },
     };
   }
   if (env.NODE_ENV === "production") {
@@ -69,6 +89,7 @@ export function imageStore(env: Env): ImageStore {
       },
       direct: () => null,
       owns: () => false,
+      remove: async () => {},
     };
   }
   // Local development: keep files on disk and serve them from /uploads.
@@ -81,5 +102,9 @@ export function imageStore(env: Env): ImageStore {
     },
     direct: () => null,
     owns: () => false,
+    remove: async (url) => {
+      const name = /^\/uploads\/([\w.-]+)$/.exec(url)?.[1];
+      if (name) await rm(path.join(UPLOAD_DIR, name), { force: true });
+    },
   };
 }

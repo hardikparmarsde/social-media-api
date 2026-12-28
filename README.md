@@ -9,7 +9,7 @@ The backend for [LinkSphere](https://github.com/hardikparmarsde/social-media-app
 | Area | Endpoints |
 | --- | --- |
 | Sign-in | `POST /auth/signup` · `POST /auth/login` · `POST /auth/google` · `POST /auth/logout` · `GET /auth/me` |
-| Profiles | `GET /users/:username` · `PATCH /users/me` · `POST /users/me/avatar` · `POST /images/sign` · `GET /users/check-username` · `GET /users/username-ideas` · `GET /users/suggestions` |
+| Profiles | `GET /users/:username` · `PATCH /users/me` · `POST /users/me/avatar` · `POST /images/sign` · `GET /users/check-username` · `GET /users/username-ideas` · `GET /users/suggestions` · `POST /users/me/delete` |
 | Following | `POST` and `DELETE /users/:username/follow` · `GET /users/:username/followers` · `GET /users/:username/following` |
 | Posts | `GET /posts?feed=all\|following&tag=&cursor=` · `POST /posts` · `GET`, `PATCH`, `DELETE /posts/:id` · `PUT` and `DELETE /posts/:id/like` |
 | Comments | `GET` and `POST /posts/:id/comments` (with `parentId` for replies) · `DELETE /comments/:id` |
@@ -25,6 +25,7 @@ The backend for [LinkSphere](https://github.com/hardikparmarsde/social-media-app
 - **The feed pages with a cursor** (time and id), not skip/limit, so no post is repeated or skipped when new ones arrive.
 - **Likes and follows are idempotent.** Unique indexes stop a like or follow being counted twice, and undoing one also takes back its notification.
 - **Photos go straight from the browser to Cloudinary** with a signed upload, so they never pass through the API and can be up to 10 MB. The API signs the upload (signed-in people only, our folder only, images only) and later accepts only links that point into that folder.
+- **Deleting an account** asks for the password again (or a fresh Google sign-in), then removes its posts, photos, comments, likes, follows and notifications, and corrects everyone else's counts. If a step fails, trying again carries on from there. Sessions left on other devices can't post any more.
 - **Rate limits** cover the whole API, with stricter ones on sign-in routes. Helmet sets the security headers.
 
 ## Run it locally

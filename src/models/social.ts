@@ -23,6 +23,7 @@ const commentSchema = new Schema(
 );
 // Oldest first, with the id to break ties: the order the comments page through.
 commentSchema.index({ post: 1, createdAt: 1, _id: 1 });
+commentSchema.index({ author: 1 });
 export const CommentModel = model("Comment", commentSchema);
 
 const followSchema = new Schema(
@@ -57,4 +58,5 @@ notificationSchema.index({ recipient: 1, createdAt: -1, _id: -1 });
 notificationSchema.index({ recipient: 1, read: 1 });
 // Used to take notifications back when a post, comment or like is removed.
 notificationSchema.index({ post: 1, comment: 1 });
+notificationSchema.index({ actor: 1 });
 export const NotificationModel = model("Notification", notificationSchema);

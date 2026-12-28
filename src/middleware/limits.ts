@@ -32,5 +32,9 @@ export const signInLimits = () => [
   }),
 ];
 
+/** Wrong passwords when deleting an account, so a stolen session can't be used to guess the password. */
+export const deleteAccountLimit = () =>
+  limiter(15, 10, { keyGenerator: (req) => `${req.userId}`, store: new MongoRateLimitStore("delete:"), skipSuccessfulRequests: true });
+
 /** Crash reports from browsers: few are needed, and anyone can send them. */
 export const reportLimit = () => limiter(10, 20, { keyGenerator: address });

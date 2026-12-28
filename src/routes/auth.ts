@@ -21,9 +21,9 @@ const loginSchema = z.object({ email, password: z.string().min(1, "Enter your pa
 
 /** The account for a Google profile: found by Google id, linked by verified email, or created. */
 async function googleAccount(g: GoogleProfile) {
-  const known = await UserModel.findOne({ googleId: g.googleId });
+  const known = await UserModel.findOne({ googleId: g.googleId }).select("+passwordHash");
   if (known) return known;
-  const byEmail = await UserModel.findOne({ email: g.email.toLowerCase() });
+  const byEmail = await UserModel.findOne({ email: g.email.toLowerCase() }).select("+passwordHash");
   if (!byEmail) {
     const name = g.name.slice(0, 60);
     return UserModel.create({ name, words: searchWords(name), email: g.email, googleId: g.googleId, avatarUrl: g.picture });
@@ -90,7 +90,7 @@ export function authRoutes(opts: { secret: string; production: boolean; verifyGo
   });
 
   r.get("/me", requireUser, async (req, res) => {
-    const user = await UserModel.findById(userId(req));
+    const user = await UserModel.findById(userId(req), "+passwordHash");
     if (!user) {
       endSession(res, opts.production);
       throw new HttpError(401, "Please sign in again");

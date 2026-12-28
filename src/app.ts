@@ -6,7 +6,7 @@ import type { DestinationStream } from "pino";
 import { clientOrigins, type Env } from "./env.js";
 import type { GoogleVerifier } from "./lib/google.js";
 import { UPLOAD_DIR, type ImageStore } from "./lib/uploads.js";
-import { readUser, requireUser } from "./middleware/auth.js";
+import { readUser, requireUser, userId } from "./middleware/auth.js";
 import { errorHandler, notFoundHandler } from "./middleware/errors.js";
 import { requestLogger } from "./middleware/logging.js";
 import { generalLimit, reportLimit } from "./middleware/limits.js";
@@ -56,9 +56,9 @@ export function createApp({ env, verifyGoogle, storeImage, limits = env.NODE_ENV
   // Signed details for uploading a photo straight from the browser to the image host.
   app.post("/images/sign", requireUser, (req, res) => {
     const folder = req.body?.folder === "avatars" ? "avatars" : "posts";
-    res.json({ direct: storeImage.direct(folder) });
+    res.json({ direct: storeImage.direct(folder, userId(req)) });
   });
-  app.use("/users", userRoutes({ storeImage }));
+  app.use("/users", userRoutes({ storeImage, verifyGoogle, production, limits }));
   app.use("/posts", postRoutes({ storeImage }));
   app.use("/comments", commentRoutes());
   app.use("/notifications", notificationRoutes());

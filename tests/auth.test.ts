@@ -8,7 +8,7 @@ describe("email sign-up and sign-in", () => {
     const { app } = testApp();
     const res = await request(app).post("/auth/signup").send({ name: "Ann", email: "ANN@example.com", password: "password123" }).expect(201);
     expect(res.body.user).toMatchObject({ name: "Ann", email: "ann@example.com", needsOnboarding: true });
-    expect(JSON.stringify(res.body)).not.toMatch(/password/i);
+    expect(JSON.stringify(res.body)).not.toMatch(/password123|passwordHash|\$2[aby]\$/);
     const cookie = String(res.headers["set-cookie"]);
     expect(cookie).toMatch(/ls_session=/);
     expect(cookie).toMatch(/HttpOnly/);

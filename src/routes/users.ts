@@ -1,6 +1,7 @@
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { UserModel } from "../models/user.js";
+import { DEMO_EMAIL, UserModel } from "../models/user.js";
 import { PostModel } from "../models/post.js";
 import { FollowModel } from "../models/social.js";
 import { HttpError, notFound, parse, param } from "../lib/errors.js";
@@ -9,7 +10,11 @@ import { isFollowing, me, posts, profile, publicUser } from "../lib/serialize.js
 import { notify, unnotify } from "../lib/notify.js";
 import { searchWords } from "../lib/words.js";
 import { usernameIdeas, usernameSchema } from "../lib/username.js";
-import { imageUpload, type ImageStore } from "../lib/uploads.js";
+import { discard, imageUpload, type ImageStore } from "../lib/uploads.js";
+import { deleteAccount } from "../lib/deleteAccount.js";
+import { endSession } from "../lib/session.js";
+import type { GoogleVerifier } from "../lib/google.js";
+import { deleteAccountLimit } from "../middleware/limits.js";
 import { requireUser, userId } from "../middleware/auth.js";
 
 const limitSchema = z.coerce.number().int().min(1).max(50).default(10);
@@ -20,7 +25,7 @@ async function findByUsername(username: string) {
   return user;
 }
 
-export function userRoutes(opts: { storeImage: ImageStore }) {
+export function userRoutes(opts: { storeImage: ImageStore; verifyGoogle: GoogleVerifier | null; production: boolean; limits: boolean }) {
   const r = Router();
 
   r.get("/check-username", async (req, res) => {
@@ -52,7 +57,7 @@ export function userRoutes(opts: { storeImage: ImageStore }) {
     if (body.username && (await UserModel.exists({ username: body.username, _id: { $ne: userId(req) } }))) {
       throw new HttpError(409, "That username is taken", { fields: { username: "That username is taken" } });
     }
-    const user = await UserModel.findById(userId(req));
+    const user = await UserModel.findById(userId(req), "+passwordHash");
     if (!user) throw notFound("User");
     user.set(body);
     user.words = searchWords(user.name, user.username ?? "");
@@ -64,11 +69,37 @@ export function userRoutes(opts: { storeImage: ImageStore }) {
     const uploaded: unknown = req.body?.imageUrl;
     let avatarUrl: string;
     if (req.file) avatarUrl = await opts.storeImage.save(req.file, "avatars");
-    else if (typeof uploaded === "string" && uploaded.length <= 500 && opts.storeImage.owns(uploaded, "avatars")) avatarUrl = uploaded;
+    else if (typeof uploaded === "string" && uploaded.length <= 500 && opts.storeImage.owns(uploaded, "avatars", userId(req))) avatarUrl = uploaded;
     else throw new HttpError(400, "Choose an image");
-    const user = await UserModel.findByIdAndUpdate(userId(req), { avatarUrl }, { returnDocument: "after" });
+    const user = await UserModel.findById(userId(req), "+passwordHash");
     if (!user) throw notFound("User");
+    const before = user.avatarUrl;
+    user.avatarUrl = avatarUrl;
+    await user.save();
+    if (before && before !== avatarUrl) await discard(opts.storeImage, before, req);
     res.json({ user: me(user) });
+  });
+
+  /**
+   * Deletes the account for good. Being signed in isn't enough: the password is asked again, or a fresh
+   * Google sign-in for accounts without one. A POST, because some proxies drop the body of a DELETE.
+   */
+  r.post("/me/delete", requireUser, ...(opts.limits ? [deleteAccountLimit()] : []), async (req, res) => {
+    const body = parse(z.object({ password: z.string().max(200).optional(), credential: z.string().optional() }), req.body);
+    const user = await UserModel.findById(userId(req), "+passwordHash");
+    if (!user) throw notFound("User");
+    if (user.email === DEMO_EMAIL) throw new HttpError(403, "The demo account is shared by everyone, so it can't be deleted");
+    if (user.passwordHash) {
+      if (!body.password || !(await bcrypt.compare(body.password, user.passwordHash))) {
+        throw new HttpError(403, "Wrong password", { fields: { password: "Wrong password" } });
+      }
+    } else {
+      const google = body.credential && opts.verifyGoogle ? await opts.verifyGoogle(body.credential).catch(() => null) : null;
+      if (!google || google.googleId !== user.googleId) throw new HttpError(403, "Confirm with the Google account you sign in with");
+    }
+    await deleteAccount(user._id, opts.storeImage);
+    endSession(res, opts.production);
+    res.status(204).end();
   });
 
   /** People to follow: active users the viewer doesn't follow yet. */

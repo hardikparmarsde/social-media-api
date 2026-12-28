@@ -10,6 +10,7 @@ export const fakeGoogleToken = (p: Partial<GoogleProfile> = {}) =>
 export function testApp(extra: Partial<AppDeps> = {}) {
   const env = loadEnv({ NODE_ENV: "test", JWT_SECRET: "test-secret-test-secret-test-secret-1234", CLIENT_ORIGIN: "http://localhost:5173" });
   const stored: string[] = [];
+  const removed: string[] = [];
   const app = createApp({
     ...extra,
     env,
@@ -23,11 +24,12 @@ export function testApp(extra: Partial<AppDeps> = {}) {
         stored.push(url);
         return url;
       },
-      direct: (folder) => ({ url: "https://upload.test", fields: { folder, signature: "sig" }, maxBytes: 10 }),
+      direct: (folder, _userId) => ({ url: "https://upload.test", fields: { folder, signature: "sig" }, maxBytes: 10 }),
       owns: (url, folder) => url.startsWith(`https://img.test/${folder}/`),
+      remove: async (url) => void removed.push(url),
     },
   });
-  return { app, stored };
+  return { app, stored, removed };
 }
 
 /** A signed-in client: keeps the session cookie between requests. */

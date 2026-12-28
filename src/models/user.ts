@@ -15,6 +15,8 @@ const userSchema = new Schema(
     followerCount: { type: Number, default: 0 },
     followingCount: { type: Number, default: 0 },
     postCount: { type: Number, default: 0 },
+    /** Set while the account and everything in it is being removed. */
+    deletingAt: { type: Date, default: null },
   },
   { timestamps: true },
 );
@@ -30,3 +32,10 @@ userSchema.index({ followerCount: -1, postCount: -1, createdAt: -1 });
 export type User = InferSchemaType<typeof userSchema>;
 export type UserDoc = HydratedDocument<User>;
 export const UserModel = model("User", userSchema);
+
+/** The public demo login. Everyone knows its password, so nobody may delete it. */
+export const DEMO_EMAIL = "demo@linksphere.dev";
+
+const DELETION_LIMIT_MS = 10 * 60_000;
+/** Matches accounts that may change things. A deletion that was cut off stops counting after 10 minutes, so it can be tried again. */
+export const canWrite = () => ({ $or: [{ deletingAt: null }, { deletingAt: { $lte: new Date(Date.now() - DELETION_LIMIT_MS) } }] });

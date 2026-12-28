@@ -9,8 +9,9 @@ import { cursorFilter, page } from "../lib/cursor.js";
 import { extractTags } from "../lib/tags.js";
 import { searchWords } from "../lib/words.js";
 import { posts, publicUser } from "../lib/serialize.js";
+import { deleteThreads } from "../lib/comments.js";
 import { notify, unnotify } from "../lib/notify.js";
-import { imageUpload, type ImageStore } from "../lib/uploads.js";
+import { discard, imageUpload, type ImageStore } from "../lib/uploads.js";
 import { requireUser, userId } from "../middleware/auth.js";
 
 const feedQuery = z.object({
@@ -57,7 +58,7 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
   r.post("/", requireUser, imageUpload.single("image"), async (req, res) => {
     // The photo comes as a file (local development) or as the link of a direct upload to the image host.
     const { text, imageUrl: uploaded } = parse(newPostBody, req.body);
-    if (uploaded && !opts.storeImage.owns(uploaded, "posts")) throw new HttpError(400, "That photo wasn't uploaded here");
+    if (uploaded && !opts.storeImage.owns(uploaded, "posts", userId(req))) throw new HttpError(400, "That photo wasn't uploaded here");
     if (!text && !req.file && !uploaded) throw new HttpError(400, "Write something or add a photo");
     const imageUrl = req.file ? await opts.storeImage.save(req.file, "posts") : (uploaded ?? null);
     const post = await PostModel.create({ author: userId(req), text, imageUrl, tags: extractTags(text), words: searchWords(text) });
@@ -92,6 +93,8 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
       CommentModel.deleteMany({ post: post._id }),
       NotificationModel.deleteMany({ post: post._id }),
     ]);
+    // The same photo can be in two of your posts if one was sent twice.
+    if (post.imageUrl && !(await PostModel.exists({ author: post.author, imageUrl: post.imageUrl }))) await discard(opts.storeImage, post.imageUrl, req);
     res.status(204).end();
   });
 
@@ -185,20 +188,7 @@ export function commentRoutes() {
     const post = await PostModel.findById(comment.post);
     const viewer = userId(req);
     if (comment.author.toString() !== viewer && post?.author.toString() !== viewer) throw forbidden();
-    // Read who-answers-whom for this post once, then walk the replies in memory: one query, however long the thread.
-    const replies = new Map<string, Types.ObjectId[]>();
-    for (const c of await CommentModel.find({ post: comment.post, parent: { $ne: null } }, { parent: 1 }).lean()) {
-      const siblings = replies.get(c.parent!.toString());
-      if (siblings) siblings.push(c._id);
-      else replies.set(c.parent!.toString(), [c._id]);
-    }
-    const doomed = [comment._id];
-    for (let i = 0; i < doomed.length; i++) doomed.push(...(replies.get(doomed[i]!.toString()) ?? []));
-    // Count what was really removed: a second delete at the same moment removes nothing.
-    const { deletedCount } = await CommentModel.deleteMany({ _id: { $in: doomed } });
-    await NotificationModel.deleteMany({ post: comment.post, comment: { $in: doomed } });
-    if (post && deletedCount) await PostModel.updateOne({ _id: post._id }, { $inc: { commentCount: -deletedCount } });
-    res.json({ deleted: deletedCount });
+    res.json({ deleted: await deleteThreads(comment.post, [comment._id]) });
   });
   return r;
 }

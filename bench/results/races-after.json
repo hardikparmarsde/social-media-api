@@ -1,6 +1,6 @@
 {
   "label": "after",
-  "at": "2026-12-25T15:51:36.534Z",
+  "at": "2026-12-29T16:18:31.413Z",
   "results": {
     "5 signups, same email": {
       "trials": 20,
@@ -57,13 +57,14 @@
       "wrongData": 0,
       "trialsWith5xx": 0,
       "statuses": {
-        "204": 100
+        "204": 98,
+        "404": 2
       }
     },
     "delete a 200-comment thread, ms": {
-      "median": 29,
-      "min": 24,
-      "max": 32
+      "median": 9,
+      "min": 8,
+      "max": 12
     },
     "601 comments: reachable by a reader": {
       "reachable": 601,

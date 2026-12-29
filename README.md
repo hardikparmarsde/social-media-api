@@ -28,6 +28,8 @@ The backend for [LinkSphere](https://github.com/hardikparmarsde/social-media-app
 - **Deleting an account** asks for the password again (or a fresh Google sign-in), then removes its posts, photos, comments, likes, follows and notifications, and corrects everyone else's counts. If a step fails, trying again carries on from there. Sessions left on other devices can't post any more.
 - **Rate limits** cover the whole API, with stricter ones on sign-in routes. Helmet sets the security headers.
 
+What was slow or wrong, and how the fixes were measured, is in [docs/ENGINEERING_NOTES.md](docs/ENGINEERING_NOTES.md).
+
 ## Run it locally
 
 ```bash
@@ -45,7 +47,7 @@ To use a real database, copy `.env.example` to `.env`, fill it in, then run `npm
 npm test
 ```
 
-The tests run against an in-memory MongoDB. They cover sign-up, login and Google sign-in, ownership checks, cursor paging, likes, threaded comments, following, notifications and search.
+The tests run against an in-memory MongoDB. They cover sign-up, login and Google sign-in, ownership checks, cursor paging, likes, threaded comments, following, notifications, search, account deletion and requests that arrive at the same moment.
 
 ## Deploy (Vercel)
 
@@ -54,6 +56,8 @@ The whole API runs as one Vercel function (`api/index.js` → `src/serverless.ts
 1. Import this repo as a new Vercel project. The settings come from `vercel.json`.
 2. Add the environment variables: `MONGODB_URI`, `JWT_SECRET`, `CLIENT_ORIGIN`, `GOOGLE_CLIENT_ID`, `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `NODE_ENV=production`.
 3. In MongoDB Atlas, under *Network Access*, allow `0.0.0.0/0`: Vercel's addresses change.
+
+If the database has posts from before search used stored words, run `npm run backfill:words` once with that database's `MONGODB_URI`. Until then search doesn't find them.
 
 It still runs as a normal server anywhere else: `npm ci && npm run build`, then `npm start`.
 

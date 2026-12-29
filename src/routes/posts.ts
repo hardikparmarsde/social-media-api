@@ -10,7 +10,7 @@ import { extractTags } from "../lib/tags.js";
 import { searchWords } from "../lib/words.js";
 import { posts, publicUser } from "../lib/serialize.js";
 import { deleteThreads } from "../lib/comments.js";
-import { notify, unnotify } from "../lib/notify.js";
+import { notify, notifyUndoable, unnotify } from "../lib/notify.js";
 import { discard, imageUpload, type ImageStore } from "../lib/uploads.js";
 import { requireUser, userId } from "../middleware/auth.js";
 
@@ -107,9 +107,10 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
       { $setOnInsert: { post: post._id, user: userId(req) } },
       { upsert: true },
     );
-    if (result.upsertedCount) {
+    const like = result.upsertedId as Types.ObjectId | null;
+    if (like) {
       await PostModel.updateOne({ _id: post._id }, { $inc: { likeCount: 1 } });
-      await notify({ recipient: post.author, actor: userId(req), type: "like", post: post._id });
+      await notifyUndoable(like, () => LikeModel.exists({ _id: like }), { recipient: post.author, actor: userId(req), type: "like", post: post._id });
     }
     res.json({ post: await one(post.id, userId(req)) });
   });
@@ -118,10 +119,11 @@ export function postRoutes(opts: { storeImage: ImageStore }) {
     if (!Types.ObjectId.isValid(param(req, "id"))) throw notFound("Post");
     const post = await PostModel.findById(param(req, "id"));
     if (!post) throw notFound("Post");
-    const result = await LikeModel.deleteOne({ post: post._id, user: userId(req) });
-    if (result.deletedCount) {
+    const before = new Date();
+    const like = await LikeModel.findOneAndDelete({ post: post._id, user: userId(req) });
+    if (like) {
       await PostModel.updateOne({ _id: post._id }, { $inc: { likeCount: -1 } });
-      await unnotify({ recipient: post.author, actor: userId(req), type: "like", post: post._id });
+      await unnotify(like._id, before, { recipient: post.author, actor: userId(req), type: "like", post: post._id });
     }
     res.json({ post: await one(post.id, userId(req)) });
   });

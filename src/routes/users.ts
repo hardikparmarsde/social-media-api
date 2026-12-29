@@ -1,3 +1,4 @@
+import type { Types } from "mongoose";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -7,7 +8,7 @@ import { FollowModel } from "../models/social.js";
 import { HttpError, notFound, parse, param } from "../lib/errors.js";
 import { cursorFilter, page } from "../lib/cursor.js";
 import { isFollowing, me, posts, profile, publicUser } from "../lib/serialize.js";
-import { notify, unnotify } from "../lib/notify.js";
+import { notifyUndoable, unnotify } from "../lib/notify.js";
 import { searchWords } from "../lib/words.js";
 import { usernameIdeas, usernameSchema } from "../lib/username.js";
 import { discard, imageUpload, type ImageStore } from "../lib/uploads.js";
@@ -139,10 +140,11 @@ export function userRoutes(opts: { storeImage: ImageStore; verifyGoogle: GoogleV
       { $setOnInsert: { follower: userId(req), following: target._id } },
       { upsert: true },
     );
-    if (created.upsertedCount) {
+    const follow = created.upsertedId as Types.ObjectId | null;
+    if (follow) {
       await UserModel.updateOne({ _id: target._id }, { $inc: { followerCount: 1 } });
       await UserModel.updateOne({ _id: userId(req) }, { $inc: { followingCount: 1 } });
-      await notify({ recipient: target._id, actor: userId(req), type: "follow" });
+      await notifyUndoable(follow, () => FollowModel.exists({ _id: follow }), { recipient: target._id, actor: userId(req), type: "follow" });
     }
     const fresh = await UserModel.findById(target._id);
     res.json({ user: profile(fresh!, true) });
@@ -150,11 +152,12 @@ export function userRoutes(opts: { storeImage: ImageStore; verifyGoogle: GoogleV
 
   r.delete("/:username/follow", requireUser, async (req, res) => {
     const target = await findByUsername(param(req, "username"));
-    const removed = await FollowModel.deleteOne({ follower: userId(req), following: target._id });
-    if (removed.deletedCount) {
+    const before = new Date();
+    const follow = await FollowModel.findOneAndDelete({ follower: userId(req), following: target._id });
+    if (follow) {
       await UserModel.updateOne({ _id: target._id }, { $inc: { followerCount: -1 } });
       await UserModel.updateOne({ _id: userId(req) }, { $inc: { followingCount: -1 } });
-      await unnotify({ recipient: target._id, actor: userId(req), type: "follow" });
+      await unnotify(follow._id, before, { recipient: target._id, actor: userId(req), type: "follow" });
     }
     const fresh = await UserModel.findById(target._id);
     res.json({ user: profile(fresh!, false) });
